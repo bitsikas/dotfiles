@@ -119,6 +119,9 @@
       OLLAMA_MODELS = "/mnt/ollama";
     };
   };
+  services.arthome.enable = true;
+  services.arthome.letsencrypt = false;
+  services.arthome.hostnames = ["artframe.ro" "artframe.bitsikas.dev"];
   services.immich = {
     package = nixpkgs-unstable.immich;
     enable = true;
@@ -222,13 +225,34 @@
     settings = {
       ports.dns = 53; # Port for incoming DNS Queries.
       upstreams.groups.default = [
-        "https://one.one.one.one/dns-query" # Using Cloudflare's DNS over HTTPS server for resolving queries.
+        # "https://one.one.one.one/dns-query" # Using Cloudflare's DNS over HTTPS server for resolving queries.
+        "1.1.1.1" # Using Cloudflare's DNS over HTTPS server for resolving queries.
+        "1.0.0.1"
       ];
       # For initially solving DoH/DoT Requests when no system Resolver is available.
       bootstrapDns = {
-        upstream = "https://one.one.one.one/dns-query";
+        # upstream = "https://one.one.one.one/dns-query";
+        upstream = "1.1.1.1";
         ips = ["1.1.1.1" "1.0.0.1"];
       };
+      customDNS = {
+        customTTL = "1h";
+        filterUnmappedTypes = true;
+        mapping = {
+          "transmission.bitsikas.home" = "100.91.235.47";
+          "jellyseer.bitsikas.home" = "100.91.235.47";
+          "jellyfin.bitsikas.home" = "100.91.235.47";
+          "sonarr.bitsikas.home" = "100.91.235.47";
+          "flaresolverr.bitsikas.home" = "100.91.235.47";
+          "radarr.bitsikas.home" = "100.91.235.47";
+          "prolarr.bitsikas.home" = "100.91.235.47";
+          "liverecord.bitsikas.home" = "100.91.235.47";
+          "paperless.bitsikas.home" = "100.91.235.47";
+          "freshrss.bitsikas.home" = "100.91.235.47";
+          "immich.bitsikas.home" = "100.91.235.47";
+        };
+      };
+
       #Enable Blocking of certain domains.
       blocking = {
         denylists = {
@@ -310,6 +334,7 @@
   ];
   environment.enableAllTerminfo = true;
   environment.systemPackages = with pkgs; [
+    cloudflared
     inetutils
     jellyfin
     jellyfin-web
@@ -415,7 +440,7 @@
       ratio-limit = 2;
       ratio-limit-enabled = true;
       rpc-bind-address = "0.0.0.0"; # Bind to own IP
-      rpc-whitelist = "127.0.0.1,192.168.*.*,10.*.*.*,100.64.0.*"; # Whitelist your remote machine (10.0.0.1 in this example)
+      rpc-whitelist = "127.0.0.1,192.168.*.*,10.*.*.*,100.*.*.*"; # Whitelist your remote machine (10.0.0.1 in this example)
       rpc-host-whitelist = "transmission.bitsikas.home";
       rpc-host-whitelist-enabled = true;
       seed-queue-enabled = true;
@@ -427,48 +452,61 @@
       umask = 2;
     };
   };
-
-  systemd.services.wireproxy-3 = {
-    wants = ["network-online.target"];
-    after = ["network-online.target"];
-    wantedBy = ["multi-user.target"];
-    serviceConfig = {
-      Type = "simple";
-      User = "root";
-      ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy-3.conf";
-      Restart = "on-failure";
-      RestartSec = "30s";
+  services.cloudflared = {
+    enable = true;
+    certificateFile = "/etc/cloudflared/cert.pem";
+    tunnels."76cf8723-a862-4cad-91ef-cfb3a69e750c" = {
+      credentialsFile = "/etc/cloudflared/credentials.json";
+      default = "http_status:404";
+      ingress = {
+        "fatass.bitsikas.dev" = "http://localhost:80";
+        "artframe.bitsikas.dev" = "http://localhost:80";
+        "artframe.ro" = "http://localhost:80";
+      };
     };
   };
 
-  systemd.services.wireproxy-2 = {
-    wants = ["network-online.target"];
-    after = ["network-online.target"];
-    wantedBy = ["multi-user.target"];
-    serviceConfig = {
-      Type = "simple";
-      User = "root";
-      ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy-2.conf";
-      Restart = "on-failure";
-      RestartSec = "30s";
-    };
-  };
-  systemd.services.wireproxy = {
-    wants = ["network-online.target"];
-    after = ["network-online.target"];
-    wantedBy = ["multi-user.target"];
-    serviceConfig = {
-      Type = "simple";
-      User = "root";
-      ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy.conf";
-      Restart = "on-failure";
-      RestartSec = "30s";
-    };
-  };
+  # systemd.services.wireproxy-3 = {
+  #   wants = ["network-online.target"];
+  #   after = ["network-online.target"];
+  #   wantedBy = ["multi-user.target"];
+  #   serviceConfig = {
+  #     Type = "simple";
+  #     User = "root";
+  #     ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy-3.conf";
+  #     Restart = "on-failure";
+  #     RestartSec = "30s";
+  #   };
+  # };
+
+  # systemd.services.wireproxy-2 = {
+  #   wants = ["network-online.target"];
+  #   after = ["network-online.target"];
+  #   wantedBy = ["multi-user.target"];
+  #   serviceConfig = {
+  #     Type = "simple";
+  #     User = "root";
+  #     ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy-2.conf";
+  #     Restart = "on-failure";
+  #     RestartSec = "30s";
+  #   };
+  # };
+  # systemd.services.wireproxy = {
+  #   wants = ["network-online.target"];
+  #   after = ["network-online.target"];
+  #   wantedBy = ["multi-user.target"];
+  #   serviceConfig = {
+  #     Type = "simple";
+  #     User = "root";
+  #     ExecStart = "${pkgs.wireproxy}/bin/wireproxy -c /etc/wireproxy.conf";
+  #     Restart = "on-failure";
+  #     RestartSec = "30s";
+  #   };
+  # };
   services.liverecord.enable = true;
   services.liverecord.final_storage = "/mnt/random";
   services.liverecord.hostnames = ["liverecord.bitsikas.home" "liverecord.gmktec.local"];
-  services.liverecord.proxy = "socks5://127.0.0.1:25344";
+  services.liverecord.proxy = "";
   services.liverecord.delay-seconds = 1.5;
   services.sabnzbd.enable = false;
 
@@ -606,6 +644,42 @@
             '';
           };
         };
+        "headscale.bitsikas.dev" = {
+          locations."/" = {
+            proxyPass = "http://localhost:51720";
+            proxyWebsockets = true;
+            extraConfig = ''
+              proxy_set_header Upgrade $http_upgrade;      # REQUIRED for WS handshake
+              proxy_set_header Connection "upgrade";       # REQUIRED for WS handshake
+              proxy_read_timeout  3600;                     # default 60s kills idle WS connections
+              proxy_send_timeout  3600;
+
+              proxy_set_header Host              $host;
+              proxy_set_header X-Real-IP         $remote_addr;
+              proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto https;     # cloudflared terminates TLS at edge; origin sees HTTP
+
+            '';
+          };
+        };
+        "headscale-local.bitsikas.dev" = {
+          locations."/" = {
+            proxyPass = "http://localhost:51720";
+            proxyWebsockets = true;
+            extraConfig = ''
+              proxy_set_header Upgrade $http_upgrade;      # REQUIRED for WS handshake
+              proxy_set_header Connection "upgrade";       # REQUIRED for WS handshake
+              proxy_read_timeout  3600;                     # default 60s kills idle WS connections
+              proxy_send_timeout  3600;
+
+              proxy_set_header Host              $host;
+              proxy_set_header X-Real-IP         $remote_addr;
+              proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto https;     # cloudflared terminates TLS at edge; origin sees HTTP
+
+            '';
+          };
+        };
         "transmission.bitsikas.home" = {
           forceSSL = false;
           enableACME = false;
@@ -655,5 +729,53 @@
   services.cron = {
     enable = true;
     systemCronJobs = ["0 4 * * * root find /mnt/random/ -type f -mtime +3 -delete"];
+  };
+
+  services.headscale = {
+    enable = true;
+    address = "0.0.0.0";
+    port = 51720;
+    settings = {
+      logtail.enabled = false;
+      server_url = "https://headscale-local.bitsikas.dev";
+
+      dns = {
+        nameservers.global = [
+          # "1.1.1.1"
+          # "1.0.0.1"
+          "100.64.0.2"
+          # "100.64.0.1"
+          # "fd7a:115c:a1e0::8"
+          # "fd7a:115c:a1e0::1"
+        ];
+
+        base_domain = "bitsikas.home";
+        extra_records =
+          builtins.map (subdomain: {
+            name = "${subdomain}.bitsikas.home";
+            type = "A";
+            value = "100.64.0.2";
+          }) [
+            "transmission"
+            "jellyseer"
+            "jellyfin"
+            "sonarr"
+            "flaresolverr"
+            "radarr"
+            "prowlarr"
+            "liverecord"
+            "paperless"
+            "cockpit"
+            "grocy"
+            "mealie"
+            "transmission"
+            "immich"
+            "nzbget"
+            "pihole"
+            "freshrss"
+            "monitoring"
+          ];
+      };
+    };
   };
 }
