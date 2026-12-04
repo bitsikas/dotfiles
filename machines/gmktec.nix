@@ -121,7 +121,6 @@
   };
   services.arthome.enable = true;
   services.arthome.letsencrypt = false;
-  services.arthome.hostnames = ["artframe.ro" "artframe.bitsikas.dev"];
   services.immich = {
     package = nixpkgs-unstable.immich;
     enable = true;

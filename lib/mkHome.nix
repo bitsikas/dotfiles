@@ -41,9 +41,12 @@ in
       {
         nixpkgs.overlays = [
           inputs.neorg-overlay.overlays.default
-          inputs.llm-agents.overlays.default
+          # llm-agents only publishes `overlays.shared-nixpkgs`; it exposes its
+          # packages as pkgs.llm-agents (see modules/cli.nix).
+          inputs.llm-agents.overlays.shared-nixpkgs
         ];
       }
+      ../modules/deno-unstable.nix
       {
         nixpkgs.config.permittedInsecurePackages = [
           "nodejs-16.20.0"

@@ -60,6 +60,7 @@ in
             inputs.llm-agents.overlays.shared-nixpkgs
           ];
         }
+        ../modules/deno-unstable.nix
 
         # Allow unfree packages.
         {
