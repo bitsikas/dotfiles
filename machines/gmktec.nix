@@ -51,7 +51,7 @@
   # boot.loader.grub.enable = false;
   # Enables the generation of /boot/extlinux/extlinux.conf
   # boot.loader.generic-extlinux-compatible.enable = true;
-  imports = [./hardware/gmktec.nix ../modules/monitorin.nix];
+  imports = [./hardware/gmktec.nix];
 
   systemd.timers."dyndns" = {
     wantedBy = ["timers.target"];
@@ -244,11 +244,19 @@
           "sonarr.bitsikas.home" = "100.91.235.47";
           "flaresolverr.bitsikas.home" = "100.91.235.47";
           "radarr.bitsikas.home" = "100.91.235.47";
-          "prolarr.bitsikas.home" = "100.91.235.47";
+          "prowlarr.bitsikas.home" = "100.91.235.47";
           "liverecord.bitsikas.home" = "100.91.235.47";
           "paperless.bitsikas.home" = "100.91.235.47";
           "freshrss.bitsikas.home" = "100.91.235.47";
           "immich.bitsikas.home" = "100.91.235.47";
+          # These are served by the nginx vhosts below but were only answered by
+          # headscale's extra_records, so they need explicit mappings now that
+          # blocky is the sole source for bitsikas.home.
+          "cockpit.bitsikas.home" = "100.91.235.47";
+          "grocy.bitsikas.home" = "100.91.235.47";
+          "mealie.bitsikas.home" = "100.91.235.47";
+          "nzbget.bitsikas.home" = "100.91.235.47";
+          "ollama.bitsikas.home" = "100.91.235.47";
         };
       };
 
@@ -276,8 +284,19 @@
 
   services.openssh.enable = true;
   # services.mullvad-vpn.enable = true;
-  services.tailscale.enable = true;
-  #services.tailscale.userRoutingFeatures = "both";
+  services.tailscale = {
+    enable = true;
+    # ip_forward + loose reverse-path filtering for subnet-router/exit-node duty
+    # (the old line above was commented out and misspelled: userRoutingFeatures).
+    useRoutingFeatures = "server";
+    # Declarative replacement for the hand-run `tailscale up --advertise-...`.
+    # extraUpFlags only applies together with authKeyFile, so use extraSetFlags:
+    # tailscaled-set.service runs `tailscale set` after every start.
+    extraSetFlags = [
+      "--advertise-exit-node"
+      "--advertise-routes=10.0.0.0/8"
+    ];
+  };
   services.networkd-dispatcher = {
     enable = true;
     rules."50-tailscale" = {
@@ -546,10 +565,6 @@
             proxyPass = "http://localhost:9000";
           }
           {
-            name = "monitoring.bitsikas.home";
-            proxyPass = "http://127.0.0.1:3000";
-          }
-          {
             name = "jellyfin.bitsikas.home";
             proxyPass = "http://localhost:8096";
           }
@@ -643,42 +658,6 @@
             '';
           };
         };
-        "headscale.bitsikas.dev" = {
-          locations."/" = {
-            proxyPass = "http://localhost:51720";
-            proxyWebsockets = true;
-            extraConfig = ''
-              proxy_set_header Upgrade $http_upgrade;      # REQUIRED for WS handshake
-              proxy_set_header Connection "upgrade";       # REQUIRED for WS handshake
-              proxy_read_timeout  3600;                     # default 60s kills idle WS connections
-              proxy_send_timeout  3600;
-
-              proxy_set_header Host              $host;
-              proxy_set_header X-Real-IP         $remote_addr;
-              proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-              proxy_set_header X-Forwarded-Proto https;     # cloudflared terminates TLS at edge; origin sees HTTP
-
-            '';
-          };
-        };
-        "headscale-local.bitsikas.dev" = {
-          locations."/" = {
-            proxyPass = "http://localhost:51720";
-            proxyWebsockets = true;
-            extraConfig = ''
-              proxy_set_header Upgrade $http_upgrade;      # REQUIRED for WS handshake
-              proxy_set_header Connection "upgrade";       # REQUIRED for WS handshake
-              proxy_read_timeout  3600;                     # default 60s kills idle WS connections
-              proxy_send_timeout  3600;
-
-              proxy_set_header Host              $host;
-              proxy_set_header X-Real-IP         $remote_addr;
-              proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-              proxy_set_header X-Forwarded-Proto https;     # cloudflared terminates TLS at edge; origin sees HTTP
-
-            '';
-          };
-        };
         "transmission.bitsikas.home" = {
           forceSSL = false;
           enableACME = false;
@@ -718,63 +697,9 @@
     };
   };
 
-  services.grafana.settings.server.domain = "monitoring.bitsikas.home";
-  services.grafana.settings.server.root_url = "http://monitoring.bitsikas.home/"; # Match your Nginx server_name
-  services.grafana.settings.security = {
-    csrf_trusted_origins = ["monitoring.bitsikas.home"];
-  };
-
   systemd.services.transmission.serviceConfig.BindPaths = ["/mnt"];
   services.cron = {
     enable = true;
     systemCronJobs = ["0 4 * * * root find /mnt/random/ -type f -mtime +3 -delete"];
-  };
-
-  services.headscale = {
-    enable = true;
-    address = "0.0.0.0";
-    port = 51720;
-    settings = {
-      logtail.enabled = false;
-      server_url = "https://headscale-local.bitsikas.dev";
-
-      dns = {
-        nameservers.global = [
-          # "1.1.1.1"
-          # "1.0.0.1"
-          "100.64.0.2"
-          # "100.64.0.1"
-          # "fd7a:115c:a1e0::8"
-          # "fd7a:115c:a1e0::1"
-        ];
-
-        base_domain = "bitsikas.home";
-        extra_records =
-          builtins.map (subdomain: {
-            name = "${subdomain}.bitsikas.home";
-            type = "A";
-            value = "100.64.0.2";
-          }) [
-            "transmission"
-            "jellyseer"
-            "jellyfin"
-            "sonarr"
-            "flaresolverr"
-            "radarr"
-            "prowlarr"
-            "liverecord"
-            "paperless"
-            "cockpit"
-            "grocy"
-            "mealie"
-            "transmission"
-            "immich"
-            "nzbget"
-            "pihole"
-            "freshrss"
-            "monitoring"
-          ];
-      };
-    };
   };
 }

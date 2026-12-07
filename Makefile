@@ -3,6 +3,16 @@
 UNAME := $(shell uname)
 HOSTNAME := $(shell hostname)
 
+# Tailscale tailnet (MagicDNS names survive address changes, unlike the old
+# 100.64.0.x headscale pool).
+TS := tail8f067a.ts.net
+GMKTEC := root@gmktec.$(TS)
+# asus and beershot are currently NOT members of the tailnet; `tailscale ping`
+# for their old headscale addresses answers "no matching peer". Replace these
+# with MagicDNS names once they have rejoined.
+ASUS := root@100.64.0.7
+BEERSHOT := root@100.64.0.1
+
 home:
 ifndef TARGET
 	home-manager switch --flake ".#${USER}@${HOSTNAME}"
@@ -38,29 +48,23 @@ else
 endif
 
 
-hetzner-switch:
-	nixos-rebuild switch --flake .#hetzner-cloud  --target-host root@piftel.bitsikas.dev
-
 gmktec-switch:
-	nixos-rebuild switch --flake .#gmktec  --target-host root@100.64.0.2
+	nixos-rebuild switch --flake .#gmktec --build-host localhost --no-reexec --target-host $(GMKTEC)
 
 #pi-switch:
-#	nixos-rebuild switch --flake .#beershot  --target-host root@100.64.0.1
+#	nixos-rebuild switch --flake .#beershot --build-host localhost --no-reexec --target-host $(BEERSHOT)
 
 asus-switch:
-	nixos-rebuild switch --flake .#asus  --target-host root@100.64.0.7
+	nixos-rebuild switch --flake .#asus --build-host localhost --no-reexec --target-host $(ASUS)
 
 
-
-hetzner-boot:
-	nixos-rebuild boot --flake .#hetzner-cloud  --target-host root@piftel.bitsikas.dev
 
 gmktec-boot:
-	nixos-rebuild boot --flake .#gmktec  --target-host root@100.64.0.2
+	nixos-rebuild boot --flake .#gmktec --build-host localhost --no-reexec --target-host $(GMKTEC)
 
 pi-boot:
-	nixos-rebuild boot --flake .#beershot  --target-host root@100.64.0.1
+	nixos-rebuild boot --flake .#beershot --build-host localhost --no-reexec --target-host $(BEERSHOT)
 
 asus-boot:
-	nixos-rebuild boot --flake .#asus  --target-host root@100.64.0.7
+	nixos-rebuild boot --flake .#asus --build-host localhost --no-reexec --target-host $(ASUS)
 

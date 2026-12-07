@@ -50,7 +50,12 @@
   networking.networkmanager.enable = true;
   services.privoxy = {
     enable = true;
-    settings.listen-address = "100.64.0.5:8118";
+    # Bind on all interfaces: the tailnet address is dynamic (spectre is
+    # 100.115.77.78 today, it used to be the headscale-era 100.64.0.5) and
+    # net.ipv4.ip_nonlocal_bind is 0, so pinning an address breaks privoxy on
+    # the next re-IP. 8118 is not in allowedTCPPorts, so only tailscale0
+    # (trustedInterfaces) can reach it.
+    settings.listen-address = "0.0.0.0:8118";
   };
 
   services.pcscd.enable = true;
@@ -213,7 +218,6 @@
   networking.firewall.trustedInterfaces = ["tailscale0"];
   networking.hosts = {
     "127.0.0.1" = ["art.spectre.local" "fit.spectre.local" "miliacafe.spectre.local" "artframe.spectre.local" "liverecord.spectre.local"];
-    "100.64.0.1" = ["cockpit.bitsikas.home"];
   };
   # networking.firewall.allowedUDPPorts = [];
   programs.steam = {
@@ -296,15 +300,9 @@
   services = {
     tailscale.enable = true;
     tailscale.useRoutingFeatures = "client";
-
-    nginx.virtualHosts."ihasb33r.duckdns.org" = {
-      forceSSL = false;
-      enableACME = false;
-      locations."/" = {
-        proxyPass = "http://localhost:${toString config.services.headscale.port}";
-        proxyWebsockets = true;
-      };
-    };
+    # gmktec advertises 10.0.0.0/8; without this the tailnet health check warns
+    # "Some peers are advertising routes but --accept-routes is false".
+    tailscale.extraSetFlags = ["--accept-routes"];
   };
   programs.command-not-found.enable = false;
   # for home-manager, use programs.bash.initExtra instead

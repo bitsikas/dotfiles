@@ -169,11 +169,6 @@
           system = "x86_64-linux";
           users = ["kostas" "root" "guest" "alexandra"];
         };
-        hetzner-cloud = mkSystem "hetzner-cloud" {
-          system = "x86_64-linux";
-          users = ["root"];
-          usedisko = true;
-        };
         mvm = mkSystem "qvm" {
           system = "x86_64-linux";
           users = ["root" "kostas"];

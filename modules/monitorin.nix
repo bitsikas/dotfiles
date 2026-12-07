@@ -126,7 +126,7 @@
   #   };
   # };
   systemd.tmpfiles.rules = [
-    "L+ /etc/grafana-dashboards/node-exporter.json - - - - ${../1860_rev42.json}"
+    "L+ /etc/grafana-dashboards/node-exporter.json - - - - ${./grafana/node-exporter.json}"
   ];
   services.grafana = {
     enable = false;

@@ -178,26 +178,6 @@
   services = {
     tailscale.enable = true;
     tailscale.useRoutingFeatures = "client";
-    headscale = {
-      enable = true;
-      address = "0.0.0.0";
-      port = 8080;
-      settings = {
-        logtail.enabled = false;
-        server_url = "https://ihasb33r.duckdns.org";
-
-        dns = {base_domain = "ihasb33r.duckdns.org";};
-      };
-    };
-
-    nginx.virtualHosts."ihasb33r.duckdns.org" = {
-      forceSSL = false;
-      enableACME = false;
-      locations."/" = {
-        proxyPass = "http://localhost:${toString config.services.headscale.port}";
-        proxyWebsockets = true;
-      };
-    };
   };
   programs.command-not-found.enable = false;
   # for home-manager, use programs.bash.initExtra instead
