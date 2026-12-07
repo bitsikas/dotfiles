@@ -22,7 +22,7 @@
     '';
   };
   # this takes a lot of time sometimes
-  documentation.man.generateCaches = false;
+  documentation.man.cache.enable = false;
   time.timeZone = "Europe/Bucharest";
   i18n.defaultLocale = "en_US.UTF-8";
   i18n.supportedLocales = ["all"];
@@ -50,7 +50,7 @@
   networking.networkmanager.enable = true;
   services.privoxy = {
     enable = true;
-    listenAddress = "100.64.0.5:8118";
+    settings.listen-address = "100.64.0.5:8118";
   };
 
   services.pcscd.enable = true;
@@ -111,7 +111,6 @@
     gst_all_1.gst-plugins-base
     gst_all_1.gst-plugins-good
     gst_all_1.gst-plugins-ugly
-    gst_all_1.gst-vaapi
     gst_all_1.gstreamer
     imv
     inetutils
@@ -134,7 +133,7 @@
     libwacom
     mangal
     minikube
-    mypaint
+    # mypaint
     nix-index
     ghostty
     pavucontrol
@@ -174,7 +173,6 @@
       # Plugins to reuse ffmpeg to play almost every video format
       pkgs.gst_all_1.gst-libav
       # Support the Video Audio (Hardware) Acceleration API
-      pkgs.gst_all_1.gst-vaapi
     ];
   };
   programs.kdeconnect.enable = true;
@@ -227,7 +225,8 @@
 
   services.sunshine = {
     enable = true;
-    autoStart = true;
+    # battery drain: start on demand via `systemctl --user start sunshine`
+    autoStart = lib.mkForce false;
     capSysAdmin = true;
     openFirewall = true;
     settings.port = 47989;
@@ -273,7 +272,6 @@
     gnome-contacts
     gnome-maps
     gnome-music
-    gnome-photos
     gnome-tour
     totem # Video player
     yelp # Help viewer
@@ -349,7 +347,8 @@
     roboto-serif
     google-fonts
   ];
-  boot.kernel.sysctl."vm.swappiness" = 10;
-  services.mongodb.enable = true;
-  services.mongodb.package = pkgs.mongodb-ce;
+  # high swappiness is correct for zram (in-memory swap)
+  boot.kernel.sysctl."vm.swappiness" = 180;
+
+  system.stateVersion = "22.05";
 }

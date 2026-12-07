@@ -72,12 +72,12 @@
     fsType = "ext4";
   };
 
-  swapDevices = [
-    {
-      device = "/swapfile";
-      size = 16 * 1024; # 16GB
-    }
-  ];
+  swapDevices = [];
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50; # up to 8GB of 16GB
+  };
 
   hardware.bluetooth.enable = true;
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
@@ -86,10 +86,15 @@
   hardware.intelgpu.driver = "xe";
   hardware.graphics.enable = true;
   hardware.graphics.enable32Bit = true;
+  hardware.graphics.extraPackages = [pkgs.intel-media-driver pkgs.vpl-gpu-rt];
   hardware.sensor.iio.enable = true;
   hardware.steam-hardware.enable = true;
   # hardware.opentabletdriver.enable = true;
   networking.hostName = "spectre"; # Define your hostname.
   powerManagement.cpuFreqGovernor = lib.mkDefault "powersave";
+  services.fstrim.enable = true;
+  # Tiger Lake thermal management
+  services.thermald.enable = true;
+  # only s2idle available on this firmware (deep unsupported), so no mem_sleep_default=deep
   services.hardware.bolt.enable = true;
 }

@@ -42,19 +42,17 @@
       enable = true;
       includes = ["config.d/*"];
       enableDefaultConfig = false;
-      matchBlocks = {
-        "*" = {
-          serverAliveInterval = 0;
-          serverAliveCountMax = 3;
-          addKeysToAgent = "no";
-          hashKnownHosts = false;
-          userKnownHostsFile = "~/.ssh/known_hosts";
-          controlMaster = "auto";
-          controlPersist = "60m";
-          controlPath = "~/.c-%r@%n";
-          forwardAgent = true;
-          compression = true;
-        };
+      settings."*" = {
+        ServerAliveInterval = 0;
+        ServerAliveCountMax = 3;
+        AddKeysToAgent = "no";
+        HashKnownHosts = false;
+        UserKnownHostsFile = "~/.ssh/known_hosts";
+        ControlMaster = "auto";
+        ControlPersist = "60m";
+        ControlPath = "~/.c-%r@%n";
+        ForwardAgent = true;
+        Compression = true;
       };
     };
 
@@ -86,7 +84,7 @@
         docker
         glow
         jupyter
-        nixfmt-rfc-style
+        nixfmt
         presenterm
         # pyright
         ranger

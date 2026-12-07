@@ -67,8 +67,8 @@
   } @ inputs:
     flake-utils.lib.eachDefaultSystem (
       system: let
-        pkgs = import nixpkgs {inherit system;};
-        unstable-pkgs = import nixpkgs-unstable {inherit system;};
+        pkgs = import nixpkgs {localSystem.system = system;};
+        unstable-pkgs = import nixpkgs-unstable {localSystem.system = system;};
       in {
         mkHome = import ./lib/mkHome.nix {
           inherit
