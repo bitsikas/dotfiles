@@ -1,0 +1,6 @@
+{
+  "forkContext": {
+    "mode": "pruned",
+    "model": "openrouter/qwen/qwen3.7-flash"
+  }
+}

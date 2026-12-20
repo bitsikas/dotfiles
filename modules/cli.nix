@@ -14,6 +14,9 @@
     ./tmux/tmux.nix
     # ./nushell/nushell.nix
     ./options.nix
+    ./pi/models.nix
+    ./pi/council-agents.nix
+    ./pi/subagent-config.nix
   ];
   config = {
     home.file."${config.xdg.configHome}/sqlite3/sqliterc" = {
@@ -50,7 +53,7 @@
         UserKnownHostsFile = "~/.ssh/known_hosts";
         ControlMaster = "auto";
         ControlPersist = "60m";
-        ControlPath = "~/.c-%r@%n";
+        ControlPath = "~/c-%r@%n";
         ForwardAgent = true;
         Compression = true;
       };
