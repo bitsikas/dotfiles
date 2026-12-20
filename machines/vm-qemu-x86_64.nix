@@ -8,6 +8,8 @@
   modulesPath,
   ...
 }: {
+  # users/kostas sets fish as shell; without this the config fails its check
+  programs.fish.enable = true;
   imports = [(modulesPath + "/profiles/qemu-guest.nix")];
 
   boot.initrd.availableKernelModules = [

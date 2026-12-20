@@ -8,6 +8,7 @@
   modulesPath,
   nixos-hardware,
   nixpkgs-unstable,
+  inputs,
   ...
 }: {
   nix = {
@@ -22,10 +23,10 @@
 
   # --- Memory tuning ---
   # Cap journald: defaults are unbounded and grow to many GB.
-  services.journald.extraConfig = ''
-    SystemMaxUse=500M
-    MaxRetentionSec=2week
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "500M";
+    MaxRetentionSec = "2week";
+  };
   # Compressed swap in RAM: faster than NVMe swap, less disk wear,
   # helps when transient jobs (e.g. liverecord-delay) spike.
   zramSwap.enable = true;
@@ -81,12 +82,18 @@
   home-manager.users.kostas.myFeatures.desktop = true;
   # avoid building zfs
   disabledModules = ["profiles/base.nix"];
+  age.secrets."gmktec-freshrss-password" = {
+    file = "${inputs.nix-secrets.outPath}/secrets/gmktec/freshrss-password.age";
+    owner = "freshrss";
+    group = "freshrss";
+    mode = "0400";
+  };
   services.freshrss = {
     enable = true;
     # authType = "none";
     virtualHost = "freshrss.bitsikas.home";
     baseUrl = "http://freshrss.bitsikas.home/";
-    passwordFile = "/var/lib/freshrss.password";
+    passwordFile = config.age.secrets."gmktec-freshrss-password".path;
   };
 
   services.sunshine = {
@@ -190,7 +197,6 @@
     allowedUDPPorts = [
       25344
       51413
-      51820
       53
       config.services.tailscale.port
     ];
@@ -257,6 +263,7 @@
           "mealie.bitsikas.home" = "100.91.235.47";
           "nzbget.bitsikas.home" = "100.91.235.47";
           "ollama.bitsikas.home" = "100.91.235.47";
+          "tdarr.bitsikas.home" = "100.91.235.47";
         };
       };
 
@@ -318,11 +325,47 @@
   };
 
   users.groups.streaming = {};
+  users.users.kostas.extraGroups = ["streaming"];
   users.users.jellyfin.extraGroups = ["streaming"];
   users.users.sonarr.extraGroups = ["streaming"];
   # users.users.flaresolverr.extraGroups = ["streaming"];
   users.users.radarr.extraGroups = ["streaming"];
   users.users.transmission.extraGroups = ["streaming"];
+  users.users.tdarr.extraGroups = ["streaming"];
+
+  # The nixpkgs units for these services ship PrivateUsers=true, which puts the
+  # process in a user namespace whose gid_map only contains gid 0 plus the unit's
+  # *primary* group. The supplementary "streaming" group (gid 978) is therefore
+  # unmapped and shows up as "nobody", so every group-writable permission bit on
+  # the media library is invisible to the service. That is why Jellyfin can read
+  # and play media but cannot save subtitles/nfo files into folders created by
+  # radarr; the same breaks cross-service writes for the arrs.
+  #
+  # "identity" maps uid/gid 0-65535 to themselves (so group access works) while
+  # still giving capability isolation; UMask=0002 stops these services creating
+  # 0600/0700 files that other streaming-group members cannot touch.
+  systemd.services.jellyfin.serviceConfig = {
+    PrivateUsers = lib.mkForce "identity";
+    UMask = lib.mkForce "0002";
+  };
+  systemd.services.radarr.serviceConfig = {
+    PrivateUsers = lib.mkForce "identity";
+    UMask = lib.mkForce "0002";
+  };
+  systemd.services.sonarr.serviceConfig = {
+    PrivateUsers = lib.mkForce "identity";
+    UMask = lib.mkForce "0002";
+  };
+  systemd.services.transmission.serviceConfig = {
+    PrivateUsers = lib.mkForce "identity";
+    UMask = lib.mkForce "0002";
+  };
+
+  # The tdarr units don't use PrivateUsers, so the supplementary "streaming"
+  # group above is enough for group access; only the umask needs fixing so
+  # transcoded files stay group-writable for the arrs/jellyfin.
+  systemd.services.tdarr-server.serviceConfig.UMask = lib.mkForce "0002";
+  systemd.services.tdarr-node-main.serviceConfig.UMask = lib.mkForce "0002";
 
   systemd.targets.sleep.enable = false;
   systemd.targets.suspend.enable = false;
@@ -398,7 +441,7 @@
       ExecStart = pkgs.writeShellScript "publish-avahi-alias" ''
         IP=$(${pkgs.hostname}/bin/hostname -I | ${pkgs.gawk}/bin/awk '{print $1}')
 
-        NAMES=("liverecord" "jellyfin" "flaresolverr" "sonarr" "radarr" "transmission" "immich" "prowlarr" "cockpit" "jellyseer" "paperless" "ollama")
+        NAMES=("liverecord" "jellyfin" "flaresolverr" "sonarr" "radarr" "transmission" "immich" "prowlarr" "cockpit" "jellyseer" "paperless" "ollama" "tdarr")
 
         # Launch a background process for each name
         for NAME in "''${NAMES[@]}"; do
@@ -447,6 +490,61 @@
     openFirewall = false;
     dataDir = "/var/lib/services/readarr";
   };
+
+  # Tdarr: transcode automation for the media library.
+  # Web UI: http://tdarr.bitsikas.home (via nginx) or :8265 directly.
+  services.tdarr = {
+    enable = true;
+    # Server + node run with ProtectSystem=strict, so every library they write
+    # to has to be listed here (systemd fails the unit to start if a listed path
+    # is missing, i.e. an unmounted volume).
+    #
+    # dataDir (DB, logs, and the transcode cache under it) lives on the NVMe, not
+    # on /mnt: /mnt is a bus-powered USB HDD that is 80% full, and a transcode
+    # reads the source while writing the output, which on a single spindle means
+    # constant seeking. The cache->library move is one sequential write to /mnt
+    # either way (a same-fs cache only saves a rename), so this costs /mnt no
+    # extra bytes and lets more workers run at once.
+    dataDir = "/var/lib/tdarr";
+    libraryDir = [
+      "/mnt/jellyfin"
+      "/mnt/random"
+      "/mnt/fake"
+    ];
+    server = {
+      openFirewall = true; # 8265 (web UI) + 8266 (node API)
+    };
+    nodes.main = {
+      # mapped node: accesses the library directly instead of over the API.
+      type = "mapped";
+      workers = {
+        transcodeCPU = 0;
+        healthcheckCPU = 1;
+        # VCN (gfx90c) workers: enable once the bundled ffmpeg can open
+        # /dev/dri/renderD128 as the tdarr user (render/video groups).
+        transcodeGPU = 1;
+        healthcheckGPU = 0;
+      };
+    };
+  };
+
+  # Tdarr deletes its own temp files after a successful move; this only mops up
+  # leftovers from jobs killed mid-write, so a big batch can never fill / (248G
+  # free) and break nix rebuilds on this host.
+  systemd.services.tdarr-cache-purge = {
+    serviceConfig = {
+      Type = "oneshot";
+      User = "tdarr";
+      ExecStart = pkgs.writeShellScript "tdarr-cache-purge" ''
+        ${pkgs.findutils}/bin/find /var/lib/tdarr -path '*/cache/*' -type f -mmin +720 -delete
+      '';
+    };
+  };
+  systemd.timers.tdarr-cache-purge = {
+    wantedBy = ["timers.target"];
+    timerConfig.OnCalendar = "hourly";
+  };
+
   services.transmission = {
     enable = true; # Enable transmission daemon
     package = pkgs.transmission_4;
@@ -480,6 +578,7 @@
         "fatass.bitsikas.dev" = "http://localhost:80";
         "artframe.bitsikas.dev" = "http://localhost:80";
         "artframe.ro" = "http://localhost:80";
+        "www.artframe.ro" = "http://localhost:80";
       };
     };
   };
@@ -603,6 +702,15 @@
           {
             name = "immich.gmktec.local";
             proxyPass = "http://localhost:2283";
+          }
+
+          {
+            name = "tdarr.bitsikas.home";
+            proxyPass = "http://localhost:8265";
+          }
+          {
+            name = "tdarr.gmktec.local";
+            proxyPass = "http://localhost:8265";
           }
 
           {

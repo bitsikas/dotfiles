@@ -102,7 +102,6 @@
     super-slicer
     orca-slicer
   ];
-  programs.light.enable = true;
   programs.nix-ld = {
     enable = true;
     libraries = [
@@ -155,7 +154,6 @@
     displayManager = {
       lightdm.enable = false;
       gdm.enable = true;
-      gdm.wayland = true;
       gdm.debug = false;
     };
     desktopManager = {

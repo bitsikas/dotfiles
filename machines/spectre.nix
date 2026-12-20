@@ -276,6 +276,7 @@
     gnome-contacts
     gnome-maps
     gnome-music
+    loupe
     gnome-tour
     totem # Video player
     yelp # Help viewer

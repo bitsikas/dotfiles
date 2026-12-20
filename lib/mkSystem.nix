@@ -89,6 +89,7 @@ in
         inputs.liverecord.nixosModules.default
 
         inputs.nix-index-database.nixosModules.nix-index
+        inputs.agenix.nixosModules.default
 
         machineConfig
         home-manager.home-manager
